@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Migraine Journal – Weiß</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: #ffffff; font-family: 'DM Sans', sans-serif; }
+    input[type=range] {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 6px; outline: none; width: 100%;
+      background: #d1d5db; cursor: pointer;
+      transition: background 0.15s;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #374151;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 3px rgba(55,65,81,0.15), 0 2px 8px rgba(55,65,81,0.25);
+      cursor: pointer;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      box-shadow: 0 0 0 5px rgba(55,65,81,0.12), 0 2px 10px rgba(55,65,81,0.3);
+      transform: scale(1.12);
+    }
+    input[type=range]::-webkit-slider-thumb:active {
+      transform: scale(0.95);
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #374151;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 3px rgba(55,65,81,0.15), 0 2px 8px rgba(55,65,81,0.25);
+      cursor: pointer;
+    }
+    input[type=range]::-moz-range-track {
+      height: 6px; border-radius: 6px; background: #d1d5db;
+    }
+        input[type=date], input[type=time] { color-scheme: light; }
+    select option { background: #ffffff; color: #111111; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #f3f4f6; }
+    ::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 3px; }
+    @keyframes pulse-ring { 0%{transform:scale(0.95);opacity:0.6} 70%{transform:scale(1.08);opacity:0.15} 100%{transform:scale(0.95);opacity:0.6} }
+    @keyframes fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .fade-in { animation: fadein 0.35s ease both; }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      nav, header { display: none !important; }
+      body { background: white !important; }
+      * { color: #0f172a !important; background: white !important; border-color: #e2e8f0 !important; box-shadow: none !important; }
+      table { border: 1px solid #e2e8f0 !important; }
+      th, td { border: 1px solid #e2e8f0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    /* ═══════ DATA ═══════ */
+    const SYMPTOMS = [
+      {id:"nausea",label:"Nausea"},{id:"vomit",label:"Vomiting"},
+      {id:"photophobia",label:"Light Sensitivity"},{id:"phonophobia",label:"Sound Sensitivity"},
+      {id:"osmophobia",label:"Smell Sensitivity"},{id:"aura_visual",label:"Visual Disturbances (Aura)"},
+      {id:"aura_sensory",label:"Tingling / Numbness"},{id:"aphasia",label:"Speech Difficulties"},
+      {id:"dizziness",label:"Dizziness"},{id:"neck_pain",label:"Neck Pain"},
+      {id:"fatigue",label:"Fatigue"},{id:"cognitive",label:"Concentration Problems"},
+      {id:"yawn",label:"Frequent Yawning"},{id:"appetite",label:"Loss of Appetite"},
+    ];
+    const TRIGGERS = [
+      {id:"stress",label:"Stress"},{id:"sleep_less",label:"Lack of Sleep"},
+      {id:"sleep_more",label:"Too Much Sleep"},{id:"hormones",label:"Hormonal Changes"},
+      {id:"weather",label:"Weather / Air Pressure"},{id:"alcohol",label:"Alcohol"},
+      {id:"caffeine",label:"Caffeine"},{id:"food",label:"Certain Foods"},
+      {id:"screen",label:"Screen Time"},{id:"exercise",label:"Physical Exertion"},
+      {id:"dehydration",label:"Dehydration"},{id:"meals",label:"Irregular Meals"},
+      {id:"menstruation",label:"Menstruation"},{id:"travel",label:"Travel"},
+      {id:"smell_strong",label:"Strong Smells"},{id:"noise",label:"Noise"},
+    ];
+    const PAIN_LOCATIONS = [
+      {id:"left_front",label:"Front Left"},{id:"right_front",label:"Front Right"},
+      {id:"both_front",label:"Both Temples (Front)"},{id:"left_temple",label:"Left Temple"},
+      {id:"right_temple",label:"Right Temple"},{id:"both_temple",label:"Both Temples"},
+      {id:"eye_left",label:"Left Eye"},{id:"eye_right",label:"Right Eye"},
+      {id:"top",label:"Crown"},{id:"back",label:"Back of Head"},
+      {id:"neck",label:"Neck"},{id:"full",label:"Whole Head"},
+    ];
+    const MEDICATIONS = ["None","Ibuprofen","Paracetamol","Aspirin","Sumatriptan","Rizatriptan","Naratriptan","Zolmitriptan","Ergotamin","Metoclopramid","Dimenhydrinat","Andere"];
+    const WORK_IMPACTS = [
+      {id:"none",label:"None – fully functional"},
+      {id:"light",label:"Mild – limited but able to work"},
+      {id:"strong",label:"Severe – barely able to work"},
+      {id:"bed",label:"Bedridden – complete rest needed"},
+    ];
+    const MOOD_OPTIONS = [
+      {id:"great",label:"Very Good",emoji:"😊",color:"#374151"},
+      {id:"good",label:"Good",emoji:"🙂",color:"#a3e635"},
+      {id:"ok",label:"Okay",emoji:"😐",color:"#fbbf24"},
+      {id:"bad",label:"Bad",emoji:"😔",color:"#111111"},
+      {id:"awful",label:"Very Bad",emoji:"😣",color:"#ef4444"},
+    ];
+    const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+    /* ═══════ HELPERS ═══════ */
+    const todayStr = () => new Date().toISOString().split("T")[0];
+    const nowTime  = () => new Date().toTimeString().slice(0,5);
+    const pad2 = n => String(n).padStart(2,"0");
+    const painColor = v => { if(!v)return"#94a3b8"; if(v<=2)return"#4ade80"; if(v<=4)return"#a3e635"; if(v<=6)return"#fbbf24"; if(v<=8)return"#f97316"; return"#ef4444"; };
+    const painLabel = v => { if(v<=2)return"Very Mild"; if(v<=4)return"Mild"; if(v<=6)return"Moderate"; if(v<=8)return"Severe"; return"Unbearable"; };
+    const wellColor = v => { if(v>=8)return"#4ade80"; if(v>=6)return"#a3e635"; if(v>=4)return"#fbbf24"; if(v>=2)return"#f97316"; return"#ef4444"; };
+    const fmtDate = d => { if(!d)return"–"; return new Date(d+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"2-digit",month:"short",year:"numeric"}); };
+    const fmtDateShort = d => { if(!d)return"–"; return new Date(d+"T12:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric"}); };
+    const calcDuration = (s,e) => { if(!s||!e)return"–"; const[sh,sm]=s.split(":").map(Number);const[eh,em]=e.split(":").map(Number);let m=eh*60+em-(sh*60+sm);if(m<=0)m+=1440;const h=Math.floor(m/60),mn=m%60;return h>0?`${h}h ${mn>0?mn+"min":""}`:`${mn}min`; };
+    const medEffectLabel = v => ({sehr_gut:"Very Good",gut:"Good",teilweise:"Partial",keine:"No Effect",schlechter:"Worse"}[v]||"–");
+    const scaleColor = (pos, rev=false) => {
+      const p = rev ? 11-pos : pos;
+      if(p<=2) return "#4ade80"; if(p<=4) return "#a3e635";
+      if(p<=6) return "#fbbf24"; if(p<=8) return "#f97316";
+      return "#ef4444";
+    };
+        const emptyEntry  = () => ({id:Date.now().toString(),date:todayStr(),timeStart:nowTime(),timeEnd:"",painLevel:6,painType:"",locations:[],symptoms:[],aura:false,triggers:[],meds:[{name:"None",dose:"",effect:""},{name:"None",dose:"",effect:""},{name:"None",dose:"",effect:""}],sleepHours:"",sleepQuality:5,stressLevel:5,menstruation:false,workImpact:"none",notes:""});
+    const emptyCheckin = () => ({id:Date.now().toString(),date:todayStr(),mood:"",wellbeing:7,sleepHours:"",sleepQuality:6,stressLevel:3,waterGlasses:"",hadMigraine:false,notes:""});
+
+    /* ═══════ STORAGE ═══════ */
+    const SK_A="mg-attacks-v1", SK_C="mg-checkin-v1";
+    const loadS = k => { try{return JSON.parse(localStorage.getItem(k)||"[]");}catch{return[];} };
+    const saveS = (k,d) => { try{localStorage.setItem(k,JSON.stringify(d));}catch{} };
+
+    /* ═══════ UI ATOMS ═══════ */
+    const Card = ({children,style={}}) => <div style={{background:"#ffffff",border:"1px solid #e5e7eb",boxShadow:"0 1px 4px rgba(0,0,0,0.06)",borderRadius:"16px",padding:"20px",...style}}>{children}</div>;
+    const SL = ({children}) => <div style={{color:"#6b7280",fontSize:"11px",fontWeight:"700",letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:"12px"}}>{children}</div>;
+    const Tag = ({label,selected,onClick}) => (
+      <button onClick={onClick} style={{padding:"6px 14px",borderRadius:"20px",cursor:"pointer",border:selected?"1.5px solid #111111":"1.5px solid #d1d5db",background:selected?"#e5e7eb":"#f3f4f6",color:selected?"#111111":"#6b7280",fontSize:"12.5px",fontFamily:"inherit",transition:"all 0.15s"}}>{label}</button>
+    );
+    const NavBtn = ({label,active,onClick,dot}) => (
+      <button onClick={onClick} style={{padding:"8px 16px",borderRadius:"10px",cursor:"pointer",position:"relative",background:active?"#f3f4f6":"transparent",border:active?"1px solid #9ca3af":"1px solid transparent",color:active?"#111111":"#9ca3af",fontSize:"13px",fontWeight:"600",fontFamily:"inherit",transition:"all 0.15s"}}>
+        {label}{dot&&<span style={{position:"absolute",top:"5px",right:"5px",width:"7px",height:"7px",borderRadius:"50%",background:"#f97316"}}/>}
+      </button>
+    );
+    const SI = ({label,...p}) => (
+      <div>
+        {label&&<div style={{color:"#4b5563",fontSize:"12px",marginBottom:"6px"}}>{label}</div>}
+        <input {...p} style={{background:"rgba(2,6,23,0.8)",border:"1px solid #1e293b",borderRadius:"10px",color:"#111111",padding:"10px 14px",width:"100%",fontFamily:"inherit",fontSize:"14px",outline:"none",...p.style}}/>
+      </div>
+    );
+    const SS = ({label,children,...p}) => (
+      <div>
+        {label&&<div style={{color:"#4b5563",fontSize:"12px",marginBottom:"6px"}}>{label}</div>}
+        <select {...p} style={{background:"rgba(2,6,23,0.8)",border:"1px solid #1e293b",borderRadius:"10px",color:"#111111",padding:"10px 14px",width:"100%",fontFamily:"inherit",fontSize:"14px",outline:"none",...p.style}}>{children}</select>
+      </div>
+    );
+    const PainSlider = ({value,onChange,segInactive="#e5e7eb",labelCol="#475569",subCol="#334155"}) => (
+      <div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"10px"}}>
+          <span style={{color:labelCol,fontSize:"13px"}}>Pain Intensity</span>
+          <span><span style={{color:"#111111",fontWeight:"800",fontSize:"22px"}}>{value}</span><span style={{color:labelCol,fontSize:"13px"}}>/10 – {painLabel(value)}</span></span>
+        </div>
+        <input type="range" min={1} max={10} value={value} onChange={e=>onChange(+e.target.value)} style={{width:"100%",background:`linear-gradient(to right, ${painColor(value)} 0%, ${painColor(value)} ${(value-1)/9*100}%, #d1d5db ${(value-1)/9*100}%, #d1d5db 100%)`}}/>
+        <div style={{display:"flex",gap:"4px",marginTop:"10px"}}>
+          {Array.from({length:10},(_,i)=>{
+            const active=i+1<=value, col=painColor(i+1);
+            return <div key={i} onClick={()=>onChange(i+1)} style={{
+              flex:1,height:"11px",borderRadius:"4px",cursor:"pointer",
+              background:active?col:segInactive,
+              boxShadow:active?`0 0 7px ${col}66`:"none",
+              transition:"all 0.15s",transform:active?"scaleY(1.25)":"scaleY(1)",
+            }}/>;
+          })}
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:"11px",color:subCol,marginTop:"7px"}}><span>1 Minimal</span><span>5 Mittel</span><span>10 Unbearable</span></div>
+      </div>
+    );
+    const WS = ({label,value,onChange,lo,hi,color="#374151",segInactive="#e5e7eb",rev=false}) => {
+      const fillCol = scaleColor(value, rev);
+      return (
+        <div style={{marginBottom:"16px"}}>
+          <div style={{display:"flex",justifyContent:"space-between",marginBottom:"6px"}}>
+            <span style={{color:"#6b7280",fontSize:"13px"}}>{label}</span>
+            <span style={{color:fillCol,fontWeight:"700",fontSize:"14px"}}>{value}/10</span>
+          </div>
+          <input type="range" min={1} max={10} value={value} onChange={e=>onChange(+e.target.value)}
+            style={{width:"100%",background:`linear-gradient(to right, ${fillCol} 0%, ${fillCol} ${(value-1)/9*100}%, #e5e7eb ${(value-1)/9*100}%, #e5e7eb 100%)`}}/>
+          <div style={{display:"flex",gap:"3px",marginTop:"9px"}}>
+            {Array.from({length:10},(_,i)=>{  
+              const segActive=i+1<=value;
+              const segCol=scaleColor(i+1,rev);
+              return <div key={i} onClick={()=>onChange(i+1)} style={{  
+                flex:1,height:"8px",borderRadius:"3px",cursor:"pointer",
+                background:segActive?segCol:"#e5e7eb",
+                boxShadow:segActive?`0 0 6px ${segCol}55`:"none",
+                transition:"all 0.15s",transform:segActive?"scaleY(1.35)":"scaleY(1)",
+              }}/>;  
+            })}  
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:"11px",color:"#9ca3af",marginTop:"6px"}}><span>{lo}</span><span>{hi}</span></div>
+        </div>
+      );
+    };
+    const Chip = ({label,color,bg}) => <span style={{padding:"3px 10px",borderRadius:"12px",fontSize:"11.5px",color,background:bg}}>{label}</span>;
+
+    /* ═══════ ANALOG CLOCK ═══════ */
+    function AnalogClock() {
+      const [now, setNow] = useState(new Date());
+      useEffect(() => { const t=setInterval(()=>setNow(new Date()),1000); return()=>clearInterval(t); },[]);
+      const s=now.getSeconds(), m=now.getMinutes(), h=now.getHours()%12;
+      const sdeg=(s/60)*360, mdeg=(m/60)*360+(s/60)*6, hdeg=(h/12)*360+(m/60)*30;
+      const R=68,cx=80,cy=80;
+      const pt=(deg,r)=>{const rad=(deg-90)*Math.PI/180;return[cx+r*Math.cos(rad),cy+r*Math.sin(rad)];};
+      const ticks=Array.from({length:60},(_,i)=>{
+        const major=i%5===0,[x1,y1]=pt(i*6,R-(major?13:6)),[x2,y2]=pt(i*6,R);
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={major?"#374151":"#d1d5db"} strokeWidth={major?1.8:0.8} strokeLinecap="round"/>;
+      });
+      const hand=(deg,len,w,col,glow)=>{
+        const[x,y]=pt(deg,len),[xb,yb]=pt(deg+180,12);
+        return <line x1={xb} y1={yb} x2={x} y2={y} stroke={col} strokeWidth={w} strokeLinecap="round" style={glow?{filter:`drop-shadow(0 0 5px ${col})`}:{}}/>;
+      };
+      const secArc=(s/60)*2*Math.PI*(R-4);
+      const totalArc=2*Math.PI*(R-4);
+      return (
+        <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:"12px"}}>
+          <div style={{position:"relative"}}>
+            <div style={{position:"absolute",inset:"-10px",borderRadius:"50%",background:"radial-gradient(circle,rgba(0,0,0,0.04) 0%,transparent 70%)",animation:"pulse-ring 3s ease-in-out infinite"}}/>
+            <svg width="160" height="160" viewBox="0 0 160 160">
+              <defs>
+                <radialGradient id="cface" cx="50%" cy="40%" r="60%"><stop offset="0%" stopColor="#ffffff"/><stop offset="100%" stopColor="#f3f4f6"/></radialGradient>
+              </defs>
+              <circle cx={cx} cy={cy} r={R+6} fill="none" stroke="#e5e7eb" strokeWidth="1"/>
+              <circle cx={cx} cy={cy} r={R+3} fill="none" stroke="#e5e7eb" strokeWidth="1"/>
+              <circle cx={cx} cy={cy} r={R} fill="url(#cface)"/>
+              {/* seconds progress ring */}
+              <circle cx={cx} cy={cy} r={R-4} fill="none" stroke="rgba(0,0,0,0.06)" strokeWidth="4"/>
+              <circle cx={cx} cy={cy} r={R-4} fill="none" stroke="#374151" strokeWidth="4"
+                strokeDasharray={`${secArc} ${totalArc}`} strokeLinecap="round"
+                transform={`rotate(-90 ${cx} ${cy})`}
+                style={{transition:"stroke-dasharray 0.25s linear"}}/>
+              {ticks}
+              {[12,3,6,9].map((n,i)=>{const[nx,ny]=pt(i*90,R-23);return<text key={n} x={nx} y={ny} textAnchor="middle" dominantBaseline="central" fill="#9ca3af" fontSize="8.5" fontFamily="'Space Mono',monospace" fontWeight="700">{n}</text>;})}
+              {hand(hdeg,R-30,3.5,"#1f2937",false)}
+              {hand(mdeg,R-18,2.5,"#374151",true)}
+              {hand(sdeg,R-11,1.2,"#6b7280",true)}
+              <circle cx={cx} cy={cy} r={5} fill="#374151"/>
+              <circle cx={cx} cy={cy} r={2.5} fill="#ffffff"/>
+            </svg>
+          </div>
+          <div style={{textAlign:"center"}}>
+            <div style={{fontFamily:"'Space Mono',monospace",fontSize:"30px",fontWeight:"700",letterSpacing:"0.04em",color:"#111111",textShadow:"0 0 24px rgba(167,139,250,0.35)"}}>
+              {pad2(now.getHours())}<span style={{color:"#6b7280",opacity:s%2===0?1:0.3,transition:"opacity 0.15s"}}>:</span>{pad2(m)}<span style={{color:"#9ca3af",fontSize:"19px",marginLeft:"1px"}}>{pad2(s)}</span>
+            </div>
+            <div style={{color:"#9ca3af",fontSize:"11.5px",marginTop:"5px",fontFamily:"'Space Mono',monospace",letterSpacing:"0.08em"}}>
+              {DAY_NAMES[now.getDay()]} · {pad2(now.getDate())}.{pad2(now.getMonth()+1)}.{now.getFullYear()}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ═══════ DAILY CHECK-IN ═══════ */
+    function CheckinView({checkins,onSave}) {
+      const existing=checkins.find(c=>c.date===todayStr());
+      const [e,setE]=useState(existing||emptyCheckin());
+      const [saved,setSaved]=useState(!!existing);
+      const upd=(f,v)=>{setE(p=>({...p,[f]:v}));setSaved(false);};
+      const handle=()=>{onSave(e);setSaved(true);};
+      return (
+        <div className="fade-in">
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"24px"}}>
+            <div>
+              <h2 style={{color:"#111111",fontSize:"20px",fontWeight:"700"}}>Daily Check-in</h2>
+              <div style={{color:"#9ca3af",fontSize:"12px",marginTop:"2px"}}>{new Date().toLocaleDateString("en-GB",{weekday:"long",day:"2-digit",month:"long",year:"numeric"})}</div>
+            </div>
+            {saved&&<div style={{display:"flex",alignItems:"center",gap:"6px",color:"#374151",fontSize:"13px"}}>✓ Saved</div>}
+          </div>
+
+          <Card style={{marginBottom:"16px"}}>
+            <SL>How are you feeling today?</SL>
+            <div style={{display:"flex",gap:"10px",justifyContent:"center",flexWrap:"wrap"}}>
+              {MOOD_OPTIONS.map(mood=>(
+                <button key={mood.id} onClick={()=>upd("mood",mood.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:"6px",padding:"14px 16px",borderRadius:"14px",cursor:"pointer",border:e.mood===mood.id?"2px solid #111111":"2px solid #e5e7eb",background:e.mood===mood.id?`${mood.color}15`:"#f3f4f6",transition:"all 0.15s",fontFamily:"inherit"}}>
+                  <span style={{fontSize:"26px"}}>{mood.emoji}</span>
+                  <span style={{fontSize:"11px",color:e.mood===mood.id?mood.color:"#4b5563",fontWeight:"600"}}>{mood.label}</span>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card style={{marginBottom:"16px"}}>
+            <SL>Physical Wellbeing</SL>
+            <WS label="General Wellbeing" value={e.wellbeing} onChange={v=>upd("wellbeing",v)} lo="Very Bad" hi="Excellent" rev={true} color="#9ca3af"/>
+            <WS label="Sleep Quality Last Night" value={e.sleepQuality} onChange={v=>upd("sleepQuality",v)} lo="Very Bad" hi="Restful" rev={true}/>
+            <WS label="Stress Level Today" value={e.stressLevel} onChange={v=>upd("stressLevel",v)} lo="Relaxed" hi="Extreme Stress" color="#9ca3af"/>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"12px",marginTop:"4px"}}>
+              <SI label="Hours Slept Last Night" type="number" min={0} max={24} placeholder="e.g. 7.5" value={e.sleepHours} onChange={ev=>upd("sleepHours",ev.target.value)}/>
+              <SI label="Glasses of Water Today" type="number" min={0} max={20} placeholder="z.B. 8" value={e.waterGlasses} onChange={ev=>upd("waterGlasses",ev.target.value)}/>
+            </div>
+          </Card>
+
+          <Card style={{marginBottom:"16px"}}>
+            <SL>Migraine / Headache Today?</SL>
+            <div style={{display:"flex",gap:"12px"}}>
+              {[{v:false,label:"No Headache 🙂",color:"#374151"},{v:true,label:"Had Attack / Pain 🤕",color:"#111111"}].map(opt=>(
+                <button key={String(opt.v)} onClick={()=>upd("hadMigraine",opt.v)} style={{flex:1,padding:"14px",borderRadius:"12px",cursor:"pointer",border:e.hadMigraine===opt.v?"2px solid #111111":"2px solid #1e293b",background:e.hadMigraine===opt.v?"#f3f4f6":"#f3f4f6",color:e.hadMigraine===opt.v?"#111111":"#4b5563",fontWeight:"600",fontSize:"13px",fontFamily:"inherit",transition:"all 0.15s"}}>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {e.hadMigraine&&<div style={{marginTop:"12px",padding:"12px 14px",background:"#f9fafb",border:"1px solid #e5e7eb",borderRadius:"10px",color:"#6b7280",fontSize:"13px"}}>
+              💡 Don't forget to also record the attack in detail under <strong style={{color:"#a78bfa"}}>"New Attack"</strong>.
+            </div>}
+          </Card>
+
+          <Card style={{marginBottom:"20px"}}>
+            <SL>Daily Notes (optional)</SL>
+            <textarea value={e.notes} onChange={ev=>upd("notes",ev.target.value)} rows={3} placeholder="How was your day? Special observations, nutrition, activities…"
+              style={{background:"rgba(2,6,23,0.8)",border:"1px solid #1e293b",borderRadius:"10px",color:"#111111",padding:"12px 14px",width:"100%",fontFamily:"inherit",fontSize:"14px",resize:"vertical",outline:"none"}}/>
+          </Card>
+
+          <button onClick={handle} style={{width:"100%",padding:"15px",background:saved?"#f9fafb":"#ffffff",border:saved?"2px solid #9ca3af":"2px solid #111111",borderRadius:"12px",color:saved?"#9ca3af":"#111111",fontWeight:"700",cursor:"pointer",fontFamily:"inherit",fontSize:"15px",boxShadow:"none",transition:"all 0.3s"}}>
+            {saved?"✓ Check-in Saved":"Save Check-in"}
+          </button>
+
+          {checkins.length>1&&(
+            <div style={{marginTop:"28px"}}>
+              <SL>Last 7 Days</SL>
+              <div style={{display:"flex",gap:"8px",overflowX:"auto",paddingBottom:"4px"}}>
+                {[...checkins].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7).map(c=>{
+                  const mood=MOOD_OPTIONS.find(m=>m.id===c.mood);
+                  return (
+                    <div key={c.id} style={{minWidth:"88px",padding:"12px",borderRadius:"12px",textAlign:"center",background:"#f9fafb",border:"1px solid #e5e7eb"}}>
+                      <div style={{fontSize:"22px",marginBottom:"4px"}}>{mood?.emoji||"—"}</div>
+                      <div style={{color:"#374151",fontWeight:"700",fontSize:"13px"}}>{c.wellbeing}/10</div>
+                      <div style={{color:"#9ca3af",fontSize:"10px",marginTop:"3px"}}>{new Date(c.date+"T12:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})}</div>
+                      {c.hadMigraine&&<div style={{color:"#111111",fontSize:"10px",marginTop:"2px"}}>🤕 Attack</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    /* ═══════ DASHBOARD ═══════ */
+    function DashboardView({attacks,checkins,onNew,onHistory,onCheckin}) {
+      const mk=new Date().toISOString().slice(0,7);
+      const thisMonth=attacks.filter(e=>e.date?.startsWith(mk));
+      const avgPain=attacks.length?(attacks.reduce((s,e)=>s+(e.painLevel||0),0)/attacks.length).toFixed(1):null;
+      const tc={};attacks.forEach(e=>(e.triggers||[]).forEach(t=>{const l=TRIGGERS.find(x=>x.id===t)?.label||t;tc[l]=(tc[l]||0)+1;}));
+      const topT=Object.entries(tc).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+      const recent=[...attacks].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+      const tci=checkins.find(c=>c.date===todayStr());
+      return (
+        <div className="fade-in">
+          {/* Hero: Clock + Today Check-in */}
+          <Card style={{marginBottom:"20px",background:"#f9fafb",border:"1px solid #e5e7eb",boxShadow:"0 2px 8px rgba(0,0,0,0.05)"}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:"24px"}}>
+              <AnalogClock/>
+              <div style={{flex:1,minWidth:"180px"}}>
+                {tci ? (
+                  <>
+                    <SL>Today's Check-in</SL>
+                    <div style={{display:"flex",alignItems:"center",gap:"12px",marginBottom:"14px"}}>
+                      <span style={{fontSize:"36px"}}>{MOOD_OPTIONS.find(m=>m.id===tci.mood)?.emoji||"—"}</span>
+                      <div>
+                        <div style={{color:"#111111",fontWeight:"800",fontSize:"22px",lineHeight:1}}>{tci.wellbeing}/10</div>
+                        <div style={{color:"#4b5563",fontSize:"12px",marginTop:"2px"}}>Wellbeing</div>
+                      </div>
+                    </div>
+                    <div style={{display:"flex",flexWrap:"wrap",gap:"6px",marginBottom:"12px"}}>
+                      {tci.sleepHours&&<Chip label={`😴 ${tci.sleepHours}h Sleep`} color="#374151" bg="#f3f4f6"/>}
+                      {tci.waterGlasses&&<Chip label={`💧 ${tci.waterGlasses} Glasses`} color="#374151" bg="#f3f4f6"/>}
+                      {tci.hadMigraine&&<Chip label="🤕 Attack" color="#374151" bg="#f3f4f6"/>}
+                    </div>
+                    <button onClick={onCheckin} style={{background:"transparent",border:"1px solid #1e293b",borderRadius:"8px",color:"#4b5563",padding:"6px 14px",cursor:"pointer",fontSize:"12px",fontFamily:"inherit"}}>Edit</button>
+                  </>
+                ) : (
+                  <>
+                    <SL>Today's Check-in</SL>
+                    <div style={{color:"#4b5563",fontSize:"14px",marginBottom:"16px",lineHeight:1.6}}>No entry for today yet.<br/>How are you feeling?</div>
+                    <button onClick={onCheckin} style={{padding:"10px 22px",background:"#ffffff",border:"2px solid #111111",borderRadius:"10px",color:"#111111",fontWeight:"700",cursor:"pointer",fontFamily:"inherit",fontSize:"13px",boxShadow:"none"}}>Start Check-in →</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </Card>
+
+          {/* Stats */}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"12px",marginBottom:"20px"}}>
+            {[
+              {label:"Attackn\ndieser Monat",value:thisMonth.length,color:"#111111"},
+              {label:"Avg. Pain\nIntensity",value:avgPain||"–",color:"#111111"},
+              {label:"Most Common\nTrigger",value:topT||"–",color:"#a78bfa",small:true},
+            ].map(s=>(
+              <Card key={s.label} style={{textAlign:"center",padding:"16px 10px"}}>
+                <div style={{fontSize:s.small&&s.value.length>8?"12px":"22px",fontWeight:"800",color:"#111111",marginBottom:"6px",lineHeight:1.2}}>{s.value}</div>
+                <div style={{fontSize:"11px",color:"#9ca3af",whiteSpace:"pre-line",lineHeight:1.4}}>{s.label}</div>
+              </Card>
+            ))}
+          </div>
+
+          <button onClick={onNew} style={{width:"100%",padding:"15px 0",marginBottom:"28px",background:"#ffffff",border:"2px solid #111111",borderRadius:"14px",color:"#111111",fontSize:"15px",fontWeight:"700",cursor:"pointer",fontFamily:"inherit",boxShadow:"none"}}>            + Record Migraine Attack
+          </button>
+
+          <SL>Recently Recorded</SL>
+          {recent.length===0 ? (
+            <div style={{textAlign:"center",color:"#9ca3af",padding:"32px 0",fontSize:"14px"}}>No attacks recorded yet.<br/><span style={{color:"#a78bfa"}}>Hopefully it stays that way! 🌟</span></div>
+          ) : (
+            <div style={{display:"flex",flexDirection:"column",gap:"8px"}}>
+              {recent.map(e=>(
+                <div key={e.id} onClick={onHistory} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 16px",cursor:"pointer",background:"#f9fafb",border:"1px solid #e5e7eb",borderRadius:"12px"}}>
+                  <div>
+                    <div style={{color:"#1f2937",fontWeight:"600",fontSize:"14px"}}>{fmtDate(e.date)}</div>
+                    <div style={{color:"#9ca3af",fontSize:"12px",marginTop:"2px"}}>{e.timeStart||"–"}{e.timeEnd?` – ${e.timeEnd}`:""}{e.timeStart&&e.timeEnd?` · ${calcDuration(e.timeStart,e.timeEnd)}`:""}</div>
+                  </div>
+                  <div style={{display:"flex",alignItems:"center",gap:"8px"}}>
+                    {e.aura&&<span style={{fontSize:"11px",color:"#6b7280",background:"#f3f4f6",padding:"2px 8px",borderRadius:"10px"}}>Aura</span>}
+                    <div style={{padding:"5px 14px",borderRadius:"20px",fontWeight:"800",fontSize:"15px",background:`${painColor(e.painLevel)}1a`,color:painColor(e.painLevel)}}>{e.painLevel}/10</div>
+                  </div>
+                </div>
+              ))}
+              {attacks.length>5&&<button onClick={onHistory} style={{background:"transparent",border:"1px dashed #1e293b",borderRadius:"12px",color:"#4b5563",padding:"12px",cursor:"pointer",fontSize:"13px",fontFamily:"inherit"}}>View all {attacks.length} entries →</button>}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    /* ═══════ NEW ATTACK ═══════ */
+    function NewEntryView({onSave,onCancel}) {
+      const [e,setE]=useState(emptyEntry());
+      const [sd,setSd]=useState(false);
+      const upd=(f,v)=>setE(p=>({...p,[f]:v}));
+      const tog=(f,id)=>setE(p=>({...p,[f]:p[f].includes(id)?p[f].filter(x=>x!==id):[...p[f],id]}));
+      return (
+        <div className="fade-in">
+          <h2 style={{color:"#111111",fontSize:"20px",fontWeight:"700",marginBottom:"24px"}}>Record New Attack</h2>
+          <Card style={{marginBottom:"16px"}}>
+            <SL>Basic Data</SL>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"12px",marginBottom:"20px"}}>
+              <SI label="Date" type="date" value={e.date} onChange={ev=>upd("date",ev.target.value)}/>
+              <SI label="Start" type="time" value={e.timeStart} onChange={ev=>upd("timeStart",ev.target.value)}/>
+              <SI label="End (optional)" type="time" value={e.timeEnd} onChange={ev=>upd("timeEnd",ev.target.value)}/>
+            </div>
+            <PainSlider value={e.painLevel} onChange={v=>upd("painLevel",v)}/>
+            <div style={{marginTop:"16px"}}>
+              <SS label="Pain Type" value={e.painType} onChange={ev=>upd("painType",ev.target.value)}>
+                <option value="">Please select…</option>
+                <option value="pulsierend">Pulsating / Throbbing</option>
+                <option value="pressing">Pressing</option>
+                <option value="stechend">Stabbing</option>
+                <option value="brennend">Burning</option>
+                <option value="dumpf">Dull</option>
+              </SS>
+            </div>
+          </Card>
+          <Card style={{marginBottom:"16px"}}>
+            <SL>Pain Location</SL>
+            <div style={{display:"flex",flexWrap:"wrap",gap:"8px"}}>
+              {PAIN_LOCATIONS.map(l=><Tag key={l.id} label={l.label} selected={e.locations.includes(l.id)} onClick={()=>tog("locations",l.id)}/>)}
+            </div>
+          </Card>
+          <Card style={{marginBottom:"16px"}}>
+            <SL>Accompanying Symptoms</SL>
+            <div style={{display:"flex",flexWrap:"wrap",gap:"8px",marginBottom:"12px"}}>
+              {SYMPTOMS.map(s=><Tag key={s.id} label={s.label} selected={e.symptoms.includes(s.id)} onClick={()=>tog("symptoms",s.id)}/>)}
+            </div>
+            <label style={{display:"flex",alignItems:"center",gap:"8px",cursor:"pointer",color:"#6b7280",fontSize:"13px"}}>
+              <input type="checkbox" checked={e.aura} onChange={ev=>upd("aura",ev.target.checked)} style={{accentColor:"#9ca3af",width:"16px",height:"16px"}}/>
+              Aura present (visual disturbances, tingling, etc. before the attack)
+            </label>
+          </Card>
+          <button onClick={()=>setSd(!sd)} style={{width:"100%",padding:"12px",marginBottom:"16px",background:"transparent",border:"1px dashed #1e293b",borderRadius:"12px",color:"#4b5563",cursor:"pointer",fontSize:"13px",fontFamily:"inherit"}}>
+            {sd?"▲ Fewer Details":"▼ More Details: Triggers, Medications, Wellbeing…"}
+          </button>
+          {sd&&<>
+            <Card style={{marginBottom:"16px"}}><SL>Possible Triggers</SL><div style={{display:"flex",flexWrap:"wrap",gap:"8px"}}>{TRIGGERS.map(t=><Tag key={t.id} label={t.label} selected={e.triggers.includes(t.id)} onClick={()=>tog("triggers",t.id)}/>)}</div></Card>
+            <Card style={{marginBottom:"16px"}}>
+              <SL>Medications (up to 3)</SL>
+              {e.meds.map((med,mi)=>(
+                <div key={mi} style={{marginBottom:mi<2?"16px":"0"}}>
+                  {mi>0&&<div style={{height:"1px",background:"rgba(0,0,0,0.06)",margin:"0 0 14px"}}/>}
+                  <div style={{display:"flex",alignItems:"center",gap:"8px",marginBottom:"10px"}}>
+                    <div style={{width:"22px",height:"22px",borderRadius:"50%",background:"rgba(0,0,0,0.04)",border:"1px solid #d1d5db",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"11px",fontWeight:"700",color:"#374151",flexShrink:0}}>{mi+1}</div>
+                    <span style={{color:"#6b7280",fontSize:"12px"}}>Medication {mi+1}{mi===0?" (Primary)":mi===1?" (Additional)":""}</span>
+                  </div>
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"12px"}}>
+                    <SS value={med.name} onChange={ev=>{const m=[...e.meds];m[mi]={...m[mi],name:ev.target.value};upd("meds",m)}}>{MEDICATIONS.map(m=><option key={m} value={m}>{m}</option>)}</SS>
+                    <SI type="text" placeholder="Dose (e.g. 400mg)" value={med.dose} onChange={ev=>{const m=[...e.meds];m[mi]={...m[mi],dose:ev.target.value};upd("meds",m)}}/>
+                    <SS value={med.effect} onChange={ev=>{const m=[...e.meds];m[mi]={...m[mi],effect:ev.target.value};upd("meds",m)}}>
+                      <option value="">– Effect –</option>
+                      <option value="sehr_gut">Very good – pain-free</option>
+                      <option value="gut">Good – noticeable improvement</option>
+                      <option value="teilweise">Partial – slight improvement</option>
+                      <option value="keine">No Effect</option>
+                      <option value="schlechter">Got worse</option>
+                    </SS>
+                  </div>
+                </div>
+              ))}
+            </Card>
+            <Card style={{marginBottom:"16px"}}>
+              <SL>Wellbeing & Circumstances</SL>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"16px",marginBottom:"16px"}}>
+                <SI label="Hours Slept Last Night" type="number" min={0} max={24} placeholder="e.g. 7" value={e.sleepHours} onChange={ev=>upd("sleepHours",ev.target.value)}/>
+                <SS label="Impairment" value={e.workImpact} onChange={ev=>upd("workImpact",ev.target.value)}>{WORK_IMPACTS.map(w=><option key={w.id} value={w.id}>{w.label}</option>)}</SS>
+              </div>
+              <WS label="Sleep Quality Last Night" value={e.sleepQuality} onChange={v=>upd("sleepQuality",v)} lo="Very Bad" hi="Very Good" rev={true}/>
+              <WS label="Stresslevel (letzte 24 Std.)" value={e.stressLevel} onChange={v=>upd("stressLevel",v)} lo="Very Relaxed" hi="Extreme Stress"/>
+              <label style={{display:"flex",alignItems:"center",gap:"8px",cursor:"pointer",color:"#6b7280",fontSize:"13px"}}><input type="checkbox" checked={e.menstruation} onChange={ev=>upd("menstruation",ev.target.checked)} style={{accentColor:"#9ca3af",width:"16px",height:"16px"}}/>Menstruation active</label>
+            </Card>
+            <Card style={{marginBottom:"16px"}}><SL>Notes</SL><textarea value={e.notes} onChange={ev=>upd("notes",ev.target.value)} rows={4} placeholder="Further observations…" style={{background:"rgba(2,6,23,0.8)",border:"1px solid #1e293b",borderRadius:"10px",color:"#111111",padding:"12px 14px",width:"100%",fontFamily:"inherit",fontSize:"14px",resize:"vertical",outline:"none"}}/></Card>
+          </>}
+          <div style={{display:"flex",gap:"12px"}}>
+            <button onClick={onCancel} style={{flex:1,padding:"14px",background:"transparent",border:"1px solid #1e293b",borderRadius:"12px",color:"#4b5563",cursor:"pointer",fontFamily:"inherit",fontSize:"14px"}}>Cancel</button>
+            <button onClick={()=>onSave(e)} style={{flex:2,padding:"14px",background:"#ffffff",border:"2px solid #111111",borderRadius:"12px",color:"#111111",fontWeight:"700",cursor:"pointer",fontFamily:"inherit",fontSize:"15px",boxShadow:"none"}}>Save Entry ✓</button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ═══════ HISTORY ═══════ */
+    function HistoryView({attacks,onDelete}) {
+      const sorted=[...attacks].sort((a,b)=>b.date.localeCompare(a.date));
+      return (
+        <div className="fade-in">
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"20px"}}>
+            <h2 style={{color:"#111111",fontSize:"20px",fontWeight:"700"}}>History</h2>
+            <span style={{color:"#9ca3af",fontSize:"13px"}}>{attacks.length} Attacks</span>
+          </div>
+          {sorted.length===0?<div style={{textAlign:"center",color:"#9ca3af",padding:"60px 0",fontSize:"14px"}}>No entries found.</div>:sorted.map(e=>(
+            <Card key={e.id} style={{marginBottom:"12px"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"12px"}}>
+                <div>
+                  <div style={{color:"#111111",fontWeight:"700",fontSize:"15px"}}>{fmtDate(e.date)}</div>
+                  <div style={{color:"#9ca3af",fontSize:"12px",marginTop:"2px"}}>{e.timeStart||"–"}{e.timeEnd?` – ${e.timeEnd}`:""}{e.timeStart&&e.timeEnd?` · ${calcDuration(e.timeStart,e.timeEnd)}`:""}{e.painType?` · ${e.painType}`:""}</div>
+                </div>
+                <div style={{display:"flex",alignItems:"center",gap:"8px"}}>
+                  <div style={{padding:"6px 14px",borderRadius:"20px",fontWeight:"800",fontSize:"16px",background:`${painColor(e.painLevel)}1a`,color:painColor(e.painLevel)}}>{e.painLevel}/10</div>
+                  <button onClick={()=>onDelete(e.id)} style={{background:"transparent",border:"1px solid #e5e7eb",color:"#9ca3af",borderRadius:"8px",padding:"4px 10px",cursor:"pointer",fontSize:"12px",fontFamily:"inherit"}}>✕</button>
+                </div>
+              </div>
+              <div style={{display:"flex",flexWrap:"wrap",gap:"6px"}}>
+                {(e.locations||[]).map(l=>{const loc=PAIN_LOCATIONS.find(x=>x.id===l);return loc?<Chip key={l} label={loc.label} color="#374151" bg="#f3f4f6"/>:null;})}
+                {(e.symptoms||[]).slice(0,5).map(s=>{const sym=SYMPTOMS.find(x=>x.id===s);return sym?<Chip key={s} label={sym.label} color="#374151" bg="#f3f4f6"/>:null;})}
+                {e.aura&&<Chip label="Aura ⚡" color="#374151" bg="#f3f4f6"/>}
+                {(e.meds||[{name:e.medication,dose:e.medicationDose}]).filter(m=>m.name&&m.name!=="None").map((m,i)=><Chip key={i} label={`💊 ${m.name}${m.dose?" "+m.dose:""}`} color="#374151" bg="#f3f4f6"/>)}
+                {e.menstruation&&<Chip label="Menstruation" color="#374151" bg="#f3f4f6"/>}
+              </div>
+              {e.workImpact&&e.workImpact!=="none"&&<div style={{marginTop:"10px",fontSize:"12px",color:"#6b7280"}}>Impairment: {WORK_IMPACTS.find(w=>w.id===e.workImpact)?.label}</div>}
+              {e.notes&&<div style={{marginTop:"10px",color:"#4b5563",fontSize:"12px",fontStyle:"italic",borderTop:"1px solid #f3f4f6",paddingTop:"10px"}}>„{e.notes}"</div>}
+            </Card>
+          ))}
+        </div>
+      );
+    }
+
+    /* ═══════ REPORT ═══════ */
+    function ReportView({attacks}) {
+      const sorted=[...attacks].sort((a,b)=>a.date.localeCompare(b.date));
+      const avg=attacks.length?(attacks.reduce((s,e)=>s+(e.painLevel||0),0)/attacks.length).toFixed(1):"–";
+      const tc={};attacks.forEach(e=>(e.triggers||[]).forEach(t=>{const l=TRIGGERS.find(x=>x.id===t)?.label||t;tc[l]=(tc[l]||0)+1;}));
+      const topT=Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,6);
+      const sc={};attacks.forEach(e=>(e.symptoms||[]).forEach(s=>{const l=SYMPTOMS.find(x=>x.id===s)?.label||s;sc[l]=(sc[l]||0)+1;}));
+      const topS=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,6);
+      const ac=attacks.filter(e=>e.aura).length, wm=attacks.filter(e=>(e.meds||[{name:e.medication}]).some(m=>m.name&&m.name!=="None")).length;
+      const df=sorted[0]?.date?fmtDateShort(sorted[0].date):"–", dt=sorted[sorted.length-1]?.date?fmtDateShort(sorted[sorted.length-1].date):"–";
+      const tds={color:"#6b7280",padding:"9px 10px",borderBottom:"1px solid #f3f4f6",whiteSpace:"nowrap",verticalAlign:"top"};
+      return (
+        <div className="fade-in">
+          <div className="no-print" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"24px"}}>
+            <h2 style={{color:"#111111",fontSize:"20px",fontWeight:"700",margin:0}}>Doctor's Report</h2>
+            <button onClick={()=>window.print()} style={{padding:"10px 22px",background:"#ffffff",border:"2px solid #111111",borderRadius:"10px",color:"#111111",fontWeight:"700",cursor:"pointer",fontFamily:"inherit",fontSize:"14px",boxShadow:"none"}}>📄 Print / Save as PDF</button>
+          </div>
+          <div className="print-only" style={{display:"none",marginBottom:"24px",borderBottom:"2px solid #e2e8f0",paddingBottom:"16px"}}>
+            <h1 style={{fontSize:"22px",color:"#1e293b",margin:"0 0 4px"}}>Migraine Journal – Arztbericht</h1>
+            <p style={{color:"#6b7280",margin:0,fontSize:"13px"}}>Created on {new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"})}</p>
+          </div>
+          <Card style={{marginBottom:"16px"}}>
+            <SL>Summary · {df} – {dt}</SL>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"16px"}}>
+              {[{l:"Total Attacks",v:attacks.length,c:"#f97316"},{l:"Ø Pain Intensity",v:avg,c:avg!=="–"?painColor(+avg):"#475569"},{l:"With Aura",v:`${ac} (${attacks.length?Math.round(ac/attacks.length*100):0}%)`,c:"#f87171"},{l:"With Medication",v:`${wm} (${attacks.length?Math.round(wm/attacks.length*100):0}%)`,c:"#4ade80"}].map(s=>(
+                <div key={s.l} style={{textAlign:"center"}}>
+                  <div style={{color:s.c,fontWeight:"800",fontSize:"22px",marginBottom:"4px"}}>{s.v}</div>
+                  <div style={{color:"#9ca3af",fontSize:"11px"}}>{s.l}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+          {(topT.length>0||topS.length>0)&&(
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"16px",marginBottom:"16px"}}>
+              <Card><SL>Most Common Triggers</SL>{topT.map(([l,c])=><div key={l} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px"}}><span style={{color:"#6b7280",fontSize:"13px"}}>{l}</span><div style={{display:"flex",alignItems:"center",gap:"8px"}}><div style={{width:`${Math.round(c/attacks.length*60)}px`,height:"4px",background:"#a78bfa",borderRadius:"2px",minWidth:"4px"}}/><span style={{color:"#111111",fontWeight:"700",fontSize:"13px",minWidth:"24px",textAlign:"right"}}>{c}×</span></div></div>)}</Card>
+              <Card><SL>Most Common Symptoms</SL>{topS.map(([l,c])=><div key={l} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"10px"}}><span style={{color:"#6b7280",fontSize:"13px"}}>{l}</span><div style={{display:"flex",alignItems:"center",gap:"8px"}}><div style={{width:`${Math.round(c/attacks.length*60)}px`,height:"4px",background:"#60a5fa",borderRadius:"2px",minWidth:"4px"}}/><span style={{color:"#111111",fontWeight:"700",fontSize:"13px",minWidth:"24px",textAlign:"right"}}>{c}×</span></div></div>)}</Card>
+            </div>
+          )}
+          <Card>
+            <SL>All Attacks – Chronological Overview</SL>
+            {attacks.length===0?<div style={{color:"#9ca3af",fontSize:"13px",textAlign:"center",padding:"24px 0"}}>No entries found.</div>:(
+              <div style={{overflowX:"auto"}}>
+                <table style={{width:"100%",borderCollapse:"collapse",fontSize:"12px"}}>
+                  <thead><tr>{["Date","Start","End","Duration","Intensity","Location","Aura","Symptoms","Medication","Effect","Triggers","Impair."].map(h=><th key={h} style={{color:"#4b5563",fontWeight:"600",padding:"8px 10px",textAlign:"left",borderBottom:"1px solid #e5e7eb",whiteSpace:"nowrap",fontSize:"11px"}}>{h}</th>)}</tr></thead>
+                  <tbody>{sorted.map((e,i)=>(
+                    <tr key={e.id} style={{background:i%2===0?"transparent":"rgba(0,0,0,0.02)"}}>
+                      <td style={tds}>{fmtDateShort(e.date)}</td><td style={tds}>{e.timeStart||"–"}</td><td style={tds}>{e.timeEnd||"–"}</td>
+                      <td style={tds}>{calcDuration(e.timeStart,e.timeEnd)}</td>
+                      <td style={{...tds,color:"#111111",fontWeight:"800"}}>{e.painLevel}/10</td>
+                      <td style={tds}>{(e.locations||[]).map(l=>PAIN_LOCATIONS.find(x=>x.id===l)?.label).filter(Boolean).join(", ")||"–"}</td>
+                      <td style={{...tds,color:e.aura?"#374151":"#9ca3af"}}>{e.aura?"Ja":"Nein"}</td>
+                      <td style={tds}>{(e.symptoms||[]).map(s=>SYMPTOMS.find(x=>x.id===s)?.label).filter(Boolean).join(", ")||"–"}</td>
+                      <td style={tds}>{(e.meds||[{name:e.medication,dose:e.medicationDose,effect:e.medicationEffect}]).filter(m=>m.name&&m.name!=="None").map(m=>`${m.name}${m.dose?" "+m.dose:""}`).join(", ")||"–"}</td>
+                      <td style={tds}>{(e.meds||[{name:e.medication,effect:e.medicationEffect}]).filter(m=>m.name&&m.name!=="None").map(m=>medEffectLabel(m.effect)).join(", ")||"–"}</td>
+                      <td style={tds}>{(e.triggers||[]).map(t=>TRIGGERS.find(x=>x.id===t)?.label).filter(Boolean).join(", ")||"–"}</td>
+                      <td style={tds}>{WORK_IMPACTS.find(w=>w.id===e.workImpact)?.label.split(" – ")[0]||"–"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      );
+    }
+
+    /* ═══════ MAIN APP ═══════ */
+    function App() {
+      const [view,setView]=useState("dashboard");
+      const [attacks,setAttacks]=useState(()=>loadS(SK_A));
+      const [checkins,setCheckins]=useState(()=>loadS(SK_C));
+      const todayDone=!!checkins.find(c=>c.date===todayStr());
+      const addAttack=e=>{const u=[e,...attacks];setAttacks(u);saveS(SK_A,u);setView("dashboard");};
+      const delAttack=id=>{if(!confirm("Really delete?"))return;const u=attacks.filter(e=>e.id!==id);setAttacks(u);saveS(SK_A,u);};
+      const saveCI=e=>{const u=[e,...checkins.filter(c=>c.date!==e.date)];setCheckins(u);saveS(SK_C,u);};
+      return (
+        <div style={{fontFamily:"'DM Sans',sans-serif",background:"#ffffff",minHeight:"100vh"}}>
+          <header className="no-print" style={{borderBottom:"1px solid #e5e7eb",background:"rgba(255,255,255,0.97)",backdropFilter:"blur(12px)",position:"sticky",top:0,zIndex:100}}>
+            <div style={{maxWidth:"820px",margin:"0 auto",padding:"0 20px",display:"flex",alignItems:"center",justifyContent:"space-between",height:"60px"}}>
+              <div style={{display:"flex",alignItems:"center",gap:"10px"}}>
+                <div style={{width:"34px",height:"34px",borderRadius:"10px",background:"#111111",display:"flex",alignItems:"center",justifyContent:"center",fontSize:"18px"}}>🧠</div>
+                <div>
+                  <div style={{fontWeight:"800",fontSize:"15px",color:"#111111",letterSpacing:"-0.02em"}}>Migraine Journal</div>
+                  <div style={{fontSize:"10px",color:"#9ca3af"}}>Personal Health Assistant</div>
+                </div>
+              </div>
+              <nav style={{display:"flex",gap:"4px"}}>
+                {[["dashboard","Dashboard",false],["checkin","Check-in",!todayDone],["history","History",false],["report","Doctor's Report",false]].map(([id,lbl,dot])=>(
+                  <NavBtn key={id} label={lbl} active={view===id} onClick={()=>setView(id)} dot={dot}/>
+                ))}
+              </nav>
+            </div>
+          </header>
+          <main style={{maxWidth:"820px",margin:"0 auto",padding:"32px 20px 60px"}}>
+            {view==="dashboard"&&<DashboardView attacks={attacks} checkins={checkins} onNew={()=>setView("new-entry")} onHistory={()=>setView("history")} onCheckin={()=>setView("checkin")}/>}
+            {view==="checkin"&&<CheckinView checkins={checkins} onSave={saveCI}/>}
+            {view==="new-entry"&&<NewEntryView onSave={addAttack} onCancel={()=>setView("dashboard")}/>}
+            {view==="history"&&<HistoryView attacks={attacks} onDelete={delAttack}/>}
+            {view==="report"&&<ReportView attacks={attacks}/>}
+          {/* ── FOOTER ── */}
+          <footer className="no-print" style={{
+            borderTop:"1px solid #f3f4f6",
+            marginTop:"40px",
+            padding:"24px 0 8px",
+            textAlign:"center",
+          }}>
+            <a
+              href="https://nature-heart.de/produkte"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                color:"#374151",
+                fontSize:"13px",
+                fontWeight:"600",
+                textDecoration:"none",
+                letterSpacing:"0.02em",
+                opacity:0.75,
+                transition:"opacity 0.15s",
+              }}
+              onMouseEnter={e=>e.target.style.opacity=1}
+              onMouseLeave={e=>e.target.style.opacity=0.75}
+            >
+              Best Optimization for Your Body
+            </a>
+            <div style={{color:"#9ca3af",fontSize:"11px",marginTop:"6px",opacity:0.5}}>
+              nature-heart.de
+            </div>
+          </footer>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>
